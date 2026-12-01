@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseTriage AI — Guardrailed Support &amp; Incident Triage</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a31;
+      --surface-2: #182342;
+      --border: #26345c;
+      --text: #eef2ff;
+      --muted: #9aa9cc;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 45%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid; place-items: center; font-weight: 800; color: #081020;
+    }
+    .brand h1 { margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; }
+    .brand small { color: var(--muted); display: block; font-size: 0.78rem; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .pill {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--accent);
+    }
+    .btn {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.84rem;
+      transition: 0.15s ease; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #071021; border: none;
+    }
+    .btn-green { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+    .btn-red { background: rgba(248, 113, 113, 0.16); border-color: rgba(248, 113, 113, 0.45); color: var(--red); }
+
+    main { max-width: 1360px; margin: 0 auto; padding: 24px 28px 60px; }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px; margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .kpi label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; margin-top: 6px; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .layout { display: grid; grid-template-columns: 420px 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 1.02rem; display: flex; justify-content: space-between; align-items: center; }
+    .sample-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .chip {
+      font-size: 0.75rem; padding: 5px 9px; border-radius: 7px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%; background: #0c1326; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 0.88rem;
+    }
+    .field textarea { min-height: 108px; resize: vertical; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab {
+      padding: 6px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;
+      background: transparent; border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .tab.active { background: var(--surface-2); color: var(--accent); border-color: var(--accent); }
+
+    .ticket-list { display: flex; flex-direction: column; gap: 12px; }
+    .ticket {
+      background: #0e162c; border: 1px solid var(--border); border-radius: 10px; padding: 15px 16px;
+    }
+    .ticket-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+    .ticket-title { font-weight: 700; font-size: 0.95rem; }
+    .ticket-meta { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .b-p0, .b-escalated { background: rgba(248,113,113,0.16); color: var(--red); border-color: rgba(248,113,113,0.4); }
+    .b-p1, .b-pending_approval { background: rgba(251,191,36,0.16); color: var(--amber); border-color: rgba(251,191,36,0.4); }
+    .b-auto_resolved, .b-approved { background: rgba(52,211,153,0.16); color: var(--green); border-color: rgba(52,211,153,0.4); }
+    .b-rule { font-family: var(--mono); font-size: 0.7rem; color: #c7d2fe; }
+
+    .grid-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    @media (max-width: 720px) { .grid-detail { grid-template-columns: 1fr; } }
+    .box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .box strong { display: block; font-size: 0.74rem; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .mono { font-family: var(--mono); font-size: 0.78rem; white-space: pre-wrap; word-break: break-word; }
+    .review-bar { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+    .review-bar input {
+      flex: 1; min-width: 180px; background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 0.82rem;
+    }
+    .empty { text-align: center; padding: 36px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">PT</div>
+      <div>
+        <h1>PulseTriage AI</h1>
+        <small>PII-Safe Structured LLM Triage &bull; Deterministic Policy Guardrails &bull; Human-in-the-Loop</small>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="modeBadge" class="pill">Loading...</span>
+      <button class="btn" onclick="seedDemo()">Seed 5 Demo Tickets</button>
+      <a class="btn" href="/api/export.csv">Export Audit CSV</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="layout">
+      <div class="card">
+        <h2>Live Triage Playground</h2>
+        <div class="sample-chips" id="sampleChips"></div>
+        <form id="triageForm">
+          <div class="row-2">
+            <div class="field">
+              <label>Customer Name</label>
+              <input id="customerName" value="Alex Rivera (Northstar)" required />
+            </div>
+            <div class="field">
+              <label>Customer Tier</label>
+              <select id="customerTier">
+                <option value="standard">Standard</option>
+                <option value="vip">VIP</option>
+                <option value="enterprise" selected>Enterprise</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Channel</label>
+              <select id="channel">
+                <option value="email">Email</option>
+                <option value="slack">Slack</option>
+                <option value="chat">Live Chat</option>
+                <option value="web">Web Form</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Auto-Refund Cap</label>
+              <input id="refundCapDisplay" disabled value="$50.00" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Subject</label>
+            <input id="subject" placeholder="e.g., Double charged $240 on INV-88412" required />
+          </div>
+          <div class="field">
+            <label>Inbound Message (try including emails, cards, or API keys to test PII redaction)</label>
+            <textarea id="body" placeholder="Paste any customer support ticket, outage alert, or billing request..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">
+            Run Guardrailed AI Triage
+          </button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>Triage Queue &amp; Guardrail Decisions</span>
+          <span id="ticketCount" style="font-size:0.8rem;color:var(--muted);"></span>
+        </h2>
+        <div class="tabs">
+          <button class="tab active" data-filter="">All</button>
+          <button class="tab" data-filter="pending_approval">Pending Approval</button>
+          <button class="tab" data-filter="escalated">Escalated (P0)</button>
+          <button class="tab" data-filter="auto_resolved">Auto-Resolved</button>
+          <button class="tab" data-filter="approved">Approved</button>
+        </div>
+        <div id="ticketList" class="ticket-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentFilter = "";
+    let samples = [];
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+    async function loadSamples() {
+      const res = await fetch("/api/samples");
+      const data = await res.json();
+      samples = data.samples || [];
+      const wrap = document.getElementById("sampleChips");
+      wrap.innerHTML = samples.map((s, idx) =>
+        `<button type="button" class="chip" onclick="applySample(${idx})">${esc(s.label)}</button>`
+      ).join("");
+      if (samples.length) applySample(0);
+    }
+
+    function applySample(idx) {
+      const s = samples[idx];
+      if (!s) return;
+      document.getElementById("customerName").value = s.customer_name;
+      document.getElementById("customerTier").value = s.customer_tier;
+      document.getElementById("channel").value = s.channel;
+      document.getElementById("subject").value = s.subject;
+      document.getElementById("body").value = s.body;
+    }
+
+    async function refreshAll() {
+      const [mRes, tRes] = await Promise.all([
+        fetch("/api/metrics"),
+        fetch("/api/tickets" + (currentFilter ? `?status=${encodeURIComponent(currentFilter)}` : "")),
+      ]);
+      const mData = await mRes.json();
+      const tData = await tRes.json();
+      renderMetrics(mData);
+      renderTickets(tData.tickets || []);
+    }
+
+    function renderMetrics(data) {
+      const m = data.metrics;
+      document.getElementById("modeBadge").textContent = `${data.mode.toUpperCase()} • ${data.model}`;
+      document.getElementById("refundCapDisplay").value = `$${Number(data.auto_refund_limit_usd).toFixed(2)}`;
+      document.getElementById("kpiGrid").innerHTML = `
+        <div class="kpi"><label>Tickets Triaged</label><div class="val">${m.total_tickets}</div><div class="sub">${m.auto_rate_pct}% auto-resolved</div></div>
+        <div class="kpi"><label>Human Approval Queue</label><div class="val" style="color:var(--amber)">${m.pending_review}</div><div class="sub">${m.approved} approved / ${m.rejected} rejected</div></div>
+        <div class="kpi"><label>P0 Escalations</label><div class="val" style="color:var(--red)">${m.escalated}</div><div class="sub">15m SLA on-call routing</div></div>
+        <div class="kpi"><label>PII Secrets Masked</label><div class="val" style="color:var(--accent)">${m.total_pii_redactions}</div><div class="sub">Scrubbed pre-LLM</div></div>
+        <div class="kpi"><label>Avg Triage Latency</label><div class="val">${m.avg_latency_ms} ms</div><div class="sub">LLM cost: $${m.total_cost_usd.toFixed(4)}</div></div>
+        <div class="kpi"><label>Agent Time Saved</label><div class="val" style="color:var(--green)">${m.estimated_minutes_saved}m</div><div class="sub">Automated triage &amp; drafting</div></div>
+      `;
+    }
+
+    function renderTickets(tickets) {
+      document.getElementById("ticketCount").textContent = `${tickets.length} shown`;
+      const list = document.getElementById("ticketList");
+      if (!tickets.length) {
+        list.innerHTML = `<div class="empty">No tickets in this view. Click a sample chip on the left or "Seed 5 Demo Tickets" above.</div>`;
+        return;
+      }
+      list.innerHTML = tickets.map((t) => {
+        const ai = t.ai_output || {};
+        const piiTotal = Object.values(t.redaction_counts || {}).reduce((a, b) => a + b, 0);
+        const priClass = ai.priority === "P0" ? "b-p0" : ai.priority === "P1" ? "b-p1" : "";
+        const statusClass = `b-${t.status}`;
+        const canReview = t.status === "pending_approval" || t.status === "escalated";
+        return `
+          <article class="ticket">
+            <div class="ticket-head">
+              <div>
+                <div class="ticket-title">${esc(t.subject)}</div>
+                <div class="ticket-meta">${esc(t.ticket_id)} &bull; ${esc(t.customer_name)} (${esc(t.customer_tier.toUpperCase())}) &bull; via ${esc(t.channel)} &bull; Queue: <strong>${esc(t.assigned_queue)}</strong> &bull; SLA: ${t.sla_minutes}m</div>
+              </div>
+              <div class="badges" style="margin-top:0">
+                <span class="badge ${priClass}">${esc(ai.priority)}</span>
+                <span class="badge">${esc(ai.category)}</span>
+                <span class="badge ${statusClass}">${esc(t.status.replace("_", " ").toUpperCase())}</span>
+              </div>
+            </div>
+            <div class="badges">
+              <span class="badge">Action: ${esc(ai.recommended_action)}</span>
+              <span class="badge">Confidence: ${Math.round((ai.confidence || 0) * 100)}%</span>
+              <span class="badge">Churn Risk: ${Math.round((ai.churn_risk || 0) * 100)}%</span>
+              ${ai.refund_amount_usd > 0 ? `<span class="badge">Refund: $${Number(ai.refund_amount_usd).toFixed(2)}</span>` : ""}
+              ${piiTotal > 0 ? `<span class="badge" style="color:var(--accent)">PII Redacted: ${piiTotal}</span>` : ""}
+              ${(t.triggered_rules || []).map((r) => `<span class="badge b-rule">${esc(r)}</span>`).join("")}
+            </div>
+            <div class="grid-detail">
+              <div class="box">
+                <strong>Masked Payload Sent to LLM</strong>
+                <div class="mono">${esc(t.masked_body)}</div>
+              </div>
+              <div class="box">
+                <strong>AI Draft Reply (${esc(ai.sentiment)} sentiment)</strong>
+                <div>${esc(t.final_reply || ai.draft_reply)}</div>
+              </div>
+            </div>
+            ${canReview ? `
+              <div class="review-bar">
+                <input id="note-${esc(t.ticket_id)}" placeholder="Reviewer note (optional, saved to audit log)..." />
+                <button class="btn btn-green" onclick="reviewTicket('${esc(t.ticket_id)}', 'approve')">Approve &amp; Execute</button>
+                <button class="btn btn-red" onclick="reviewTicket('${esc(t.ticket_id)}', 'reject')">Reject</button>
+              </div>
+            ` : (t.reviewer_note ? `<div class="ticket-meta" style="margin-top:8px;">Reviewer note: ${esc(t.reviewer_note)}</div>` : "")}
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function reviewTicket(ticketId, action) {
+      const noteEl = document.getElementById(`note-${ticketId}`);
+      await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviewer_note: noteEl ? noteEl.value : "" }),
+      });
+      await refreshAll();
+    }
+
+    async function seedDemo() {
+      await fetch("/api/demo/seed", { method: "POST" });
+      await refreshAll();
+    }
+
+    document.getElementById("triageForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await fetch("/api/tickets/triage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_name: document.getElementById("customerName").value,
+          customer_tier: document.getElementById("customerTier").value,
+          channel: document.getElementById("channel").value,
+          subject: document.getElementById("subject").value,
+          body: document.getElementById("body").value,
+        }),
+      });
+      await refreshAll();
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFilter = btn.dataset.filter || "";
+        refreshAll();
+      });
+    });
+
+    loadSamples().then(refreshAll);
+  </script>
+</body>
+</html>

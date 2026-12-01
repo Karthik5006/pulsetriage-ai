@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsetriage-ai"
+version = "1.0.0"
+description = "PII-safe, guardrailed AI customer support & incident triage engine with human-in-the-loop approvals"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+pulsetriage = "pulsetriage.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pulsetriage = ["static/*.html"]
